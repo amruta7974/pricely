@@ -6,13 +6,15 @@ import {
   Zap,
   Package,
   ExternalLink,
+  Plus,
 } from "lucide-react";
 import AddProductForm from "@/components/AddProductForm";
-import SignInButton from "@/components/SignInButton";
-import SignOutButton from "@/components/SignOutButton";
+import Navbar from "@/components/Navbar";
 import { auth } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import Product from "@/models/Product";
+import ProductPriceHistory from "@/components/ProductPriceHistory";
+import DeleteProductButton from "@/components/DeleteProductButton";
 
 const FEATURES = [
   {
@@ -66,116 +68,126 @@ export default async function Home() {
     }));
   }
 
+  const user = session?.user
+    ? {
+      name: session.user.name,
+      email: session.user.email,
+    }
+    : null;
+
   return (
-    <main className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-50">
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/80 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <h1 className="text-2xl font-bold tracking-tight text-orange-600">
-            Pricely<span className="text-gray-900">.</span>
-          </h1>
+    <main className="min-h-screen bg-[#EEE9DF]">
+      <Navbar user={user} />
 
-          <span className="rounded-full bg-orange-100 px-4 py-2 text-sm font-medium text-orange-700">
-            Smart Price Tracker
-          </span>
-        </div>
-      </header>
-
-      <section className="px-4 py-24">
+      <section className="border-b border-[#C9C1B1]/70 bg-[#EEE9DF] px-4 py-20 sm:py-24 lg:py-28">
         <div className="mx-auto max-w-5xl text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-orange-100 px-5 py-2 text-sm font-medium text-orange-700">
-            <TrendingDown size={18} />
-            Smart Shopping Starts Here
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#C9C1B1] bg-white px-4 py-2 text-sm font-medium text-[#2C3B4D] shadow-sm">
+            <TrendingDown size={17} className="text-[#A35139]" />
+            Smarter Shopping Starts Here
           </div>
 
-          <h2 className="mb-6 text-5xl font-bold tracking-tight text-gray-900 md:text-6xl">
+          <h1 className="text-5xl font-bold tracking-tight text-[#1B2632] sm:text-6xl lg:text-7xl">
             Track Prices.
-            <span className="block text-orange-600">Save More.</span>
-          </h2>
+            <span className="mt-2 block text-[#A35139]">Save More.</span>
+          </h1>
 
-          <p className="mx-auto mb-10 max-w-2xl text-lg leading-relaxed text-gray-600">
+          <p className="mx-auto mt-7 max-w-2xl text-base leading-8 text-[#2C3B4D] sm:text-lg">
             Keep an eye on your favourite products without checking
             their prices every day. Pricely helps you track price
             changes and find the right time to buy.
           </p>
 
-          <AddProductForm />
-
-          <div className="mt-6 flex justify-center">
-            {session?.user ? (
-              <div className="flex flex-col items-center gap-3">
-                <p className="text-gray-700">
-                  Welcome, {session.user.name || session.user.email}!
-                </p>
-                <SignOutButton />
-              </div>
-            ) : (
-              <SignInButton />
-            )}
+          <div className="mx-auto mt-10 max-w-3xl">
+            <AddProductForm />
+            <p className="mt-4 text-sm text-[#2C3B4D]/75">
+              Paste a product link and let Pricely keep track of its price.
+            </p>
           </div>
         </div>
       </section>
 
       {session?.user && (
-        <section className="mx-auto max-w-6xl px-6 pb-24">
-          <div className="mb-10 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <section
+          id="tracked-products"
+          className="mx-auto max-w-6xl scroll-mt-24 px-6 py-20"
+        >
+          <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h3 className="text-3xl font-bold text-gray-900">
-                Your Tracked Products
-              </h3>
-              <p className="mt-2 text-gray-600">
-                Keep an eye on the prices of your favourite products.
+              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-[#A35139]">
+                Your collection
+              </p>
+              <h2 className="text-3xl font-bold tracking-tight text-[#1B2632] sm:text-4xl">
+                Tracked Products
+              </h2>
+              <p className="mt-3 text-[#2C3B4D]/80">
+                All your favourite products, together in one place.
               </p>
             </div>
 
-            <span className="w-fit rounded-full bg-orange-100 px-4 py-2 text-sm font-medium text-orange-700">
-              {products.length} {products.length === 1 ? "Product" : "Products"}
-            </span>
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#C9C1B1] bg-white px-4 py-2 text-sm font-medium text-[#2C3B4D]">
+              <Package size={16} className="text-[#A35139]" />
+              {products.length}{" "}
+              {products.length === 1 ? "Product" : "Products"} tracked
+            </div>
           </div>
 
           {products.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
-              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-orange-100">
-                <Package className="h-8 w-8 text-orange-600" />
+            <div className="rounded-2xl border border-dashed border-[#C9C1B1] bg-white px-6 py-16 text-center shadow-sm">
+              <div className="mx-auto mb-5 flex size-16 items-center justify-center rounded-2xl bg-[#EEE9DF]">
+                <Package size={30} className="text-[#A35139]" />
               </div>
 
-              <h4 className="mb-2 text-xl font-semibold text-gray-900">
-                No products tracked yet
-              </h4>
+              <h3 className="text-xl font-semibold text-[#1B2632]">
+                Your collection is empty
+              </h3>
 
-              <p className="text-gray-600">
-                Paste a product URL above to start tracking its price.
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#2C3B4D]/75">
+                You haven't added any products yet. Start tracking a product
+                to keep an eye on its price.
               </p>
+
+              <a
+                href="#"
+                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#FFB162] px-5 py-3 text-sm font-semibold text-[#1B2632] transition hover:bg-[#F5A34D]"
+              >
+                <Plus size={17} />
+                Add your first product
+              </a>
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((product) => (
-                <div
+                <article
                   key={product.id}
-                  className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                  className="group overflow-hidden rounded-2xl border border-[#C9C1B1] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
                 >
-                  <div className="flex h-56 items-center justify-center bg-gray-50 p-5">
+                  <div className="relative flex h-56 items-center justify-center bg-[#F7F4EE] p-6">
                     {product.image ? (
                       <img
                         src={product.image}
                         alt={product.title}
-                        className="h-full w-full object-contain"
+                        className="h-full w-full object-contain transition duration-300 group-hover:scale-105"
                       />
                     ) : (
-                      <Package className="h-16 w-16 text-gray-300" />
+                      <Package size={54} className="text-[#C9C1B1]" />
                     )}
+
+                    <span className="absolute left-4 top-4 rounded-full border border-[#C9C1B1]/70 bg-white/90 px-3 py-1 text-xs font-medium text-[#2C3B4D]">
+                      Price tracked
+                    </span>
                   </div>
 
                   <div className="p-5">
-                    <h4 className="mb-4 line-clamp-2 min-h-12 font-semibold text-gray-900">
+                    <h3 className="mb-5 line-clamp-2 min-h-12 font-semibold leading-6 text-[#1B2632]">
                       {product.title}
-                    </h4>
+                    </h3>
 
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-end justify-between gap-3 border-t border-[#EEE9DF] pt-4">
                       <div>
-                        <p className="text-sm text-gray-500">
-                          Current Price
+                        <p className="mb-1 text-xs font-medium text-[#2C3B4D]/65">
+                          Current price
                         </p>
-                        <p className="text-2xl font-bold text-orange-600">
+                        <p className="text-2xl font-bold tracking-tight text-[#A35139]">
                           {product.currency === "INR"
                             ? "₹"
                             : `${product.currency} `}
@@ -187,58 +199,102 @@ export default async function Home() {
                         href={product.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 rounded-lg bg-orange-100 px-3 py-2 text-sm font-medium text-orange-700 transition hover:bg-orange-200"
+                        aria-label={`View ${product.title}`}
+                        className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#2C3B4D] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1B2632]"
                       >
-                        View
-                        <ExternalLink size={15} />
+                        View Product
+                        <ExternalLink size={14} />
                       </a>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <ProductPriceHistory productId={product.id} />
+                        <DeleteProductButton
+                          productId={product.id}
+                          productTitle={product.title}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
           )}
         </section>
       )}
 
-      <section className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="mb-12 text-center">
-          <h3 className="mb-3 text-3xl font-bold text-gray-900">
-            Why Choose Pricely?
-          </h3>
 
-          <p className="text-gray-600">
-            Everything you need to make smarter shopping decisions.
-          </p>
-        </div>
+      <section
+        id="features"
+        className="scroll-mt-24 border-t border-[#C9C1B1]/70 bg-white px-6 py-20 sm:py-24"
+      >
+        <div className="mx-auto max-w-6xl">
+          <div className="mx-auto mb-14 max-w-2xl text-center">
+            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.16em] text-[#A35139]">
+              Why Pricely
+            </p>
 
-        <div className="grid gap-6 md:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, title, description }) => (
-            <div
-              key={title}
-              className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-            >
-              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-orange-100">
-                <Icon className="h-7 w-7 text-orange-600" />
-              </div>
+            <h2 className="text-3xl font-bold tracking-tight text-[#1B2632] sm:text-4xl">
+              Shopping smarter starts here.
+            </h2>
 
-              <h4 className="mb-3 text-lg font-semibold text-gray-900">
-                {title}
-              </h4>
+            <p className="mt-4 leading-7 text-[#2C3B4D]/75">
+              Spend less time checking prices and more time making confident
+              buying decisions.
+            </p>
+          </div>
 
-              <p className="text-sm leading-relaxed text-gray-600">
-                {description}
-              </p>
-            </div>
-          ))}
+          <div className="grid gap-6 md:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, description }, index) => (
+              <article
+                key={title}
+                className="group rounded-2xl border border-[#C9C1B1]/80 bg-[#EEE9DF]/50 p-8 transition duration-300 hover:-translate-y-1 hover:border-[#A35139]/40 hover:bg-white hover:shadow-lg"
+              >
+                <div className="mb-8 flex items-center justify-between">
+                  <div className="flex size-14 items-center justify-center rounded-2xl bg-[#2C3B4D] text-[#FFB162] transition group-hover:bg-[#1B2632]">
+                    <Icon size={25} strokeWidth={1.8} />
+                  </div>
+
+                  <span className="text-sm font-semibold tracking-widest text-[#C9C1B1]">
+                    0{index + 1}
+                  </span>
+                </div>
+
+                <h3 className="mb-3 text-xl font-semibold text-[#1B2632]">
+                  {title}
+                </h3>
+
+                <p className="text-sm leading-7 text-[#2C3B4D]/75">
+                  {description}
+                </p>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
-      <footer className="border-t border-gray-200 bg-white py-6">
-        <p className="text-center text-sm text-gray-500">
-          © {new Date().getFullYear()} Pricely. Track smarter, save better.
-        </p>
+
+
+      <footer className="bg-[#1B2632] px-6 py-10 text-[#EEE9DF]">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 sm:flex-row">
+          <div className="text-center sm:text-left">
+            <p className="text-2xl font-bold tracking-tight">
+              Pricely<span className="text-[#FFB162]">.</span>
+            </p>
+            <p className="mt-2 text-sm text-[#EEE9DF]/65">
+              Track smarter. Save better.
+            </p>
+          </div>
+
+          <div className="text-center sm:text-right">
+            <p className="text-sm text-[#EEE9DF]/75">
+              Made to make shopping smarter.
+            </p>
+            <p className="mt-2 text-xs text-[#EEE9DF]/50">
+              © {new Date().getFullYear()} Pricely. All rights reserved.
+            </p>
+          </div>
+        </div>
       </footer>
+
     </main>
   );
 }
