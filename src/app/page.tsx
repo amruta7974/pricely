@@ -70,9 +70,9 @@ export default async function Home() {
 
   const user = session?.user
     ? {
-      name: session.user.name,
-      email: session.user.email,
-    }
+        name: session.user.name,
+        email: session.user.email,
+      }
     : null;
 
   return (
@@ -109,16 +109,18 @@ export default async function Home() {
       {session?.user && (
         <section
           id="tracked-products"
-          className="mx-auto max-w-6xl scroll-mt-24 px-6 py-20"
+          className="mx-auto max-w-7xl scroll-mt-24 px-6 py-20"
         >
           <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-[#A35139]">
                 Your collection
               </p>
+
               <h2 className="text-3xl font-bold tracking-tight text-[#1B2632] sm:text-4xl">
                 Tracked Products
               </h2>
+
               <p className="mt-3 text-[#2C3B4D]/80">
                 All your favourite products, together in one place.
               </p>
@@ -159,7 +161,7 @@ export default async function Home() {
               {products.map((product) => (
                 <article
                   key={product.id}
-                  className="group overflow-hidden rounded-2xl border border-[#C9C1B1] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                  className="group min-w-0 overflow-hidden rounded-2xl border border-[#C9C1B1] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
                 >
                   <div className="relative flex h-56 items-center justify-center bg-[#F7F4EE] p-6">
                     {product.image ? (
@@ -182,31 +184,36 @@ export default async function Home() {
                       {product.title}
                     </h3>
 
-                    <div className="flex items-end justify-between gap-3 border-t border-[#EEE9DF] pt-4">
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-[#2C3B4D]/65">
-                          Current price
-                        </p>
-                        <p className="text-2xl font-bold tracking-tight text-[#A35139]">
-                          {product.currency === "INR"
-                            ? "₹"
-                            : `${product.currency} `}
-                          {product.currentPrice.toLocaleString("en-IN")}
-                        </p>
+                    <div className="border-t border-[#EEE9DF] pt-4">
+                      <div className="flex items-end justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="mb-1 text-xs font-medium text-[#2C3B4D]/65">
+                            Current price
+                          </p>
+
+                          <p className="text-2xl font-bold tracking-tight text-[#A35139]">
+                            {product.currency === "INR"
+                              ? "₹"
+                              : `${product.currency} `}
+                            {product.currentPrice.toLocaleString("en-IN")}
+                          </p>
+                        </div>
+
+                        <a
+                          href={product.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`View ${product.title}`}
+                          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#2C3B4D] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1B2632]"
+                        >
+                          View Product
+                          <ExternalLink size={14} />
+                        </a>
                       </div>
 
-                      <a
-                        href={product.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`View ${product.title}`}
-                        className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#2C3B4D] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1B2632]"
-                      >
-                        View Product
-                        <ExternalLink size={14} />
-                      </a>
-                      <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="mt-4 grid grid-cols-2 gap-3">
                         <ProductPriceHistory productId={product.id} />
+
                         <DeleteProductButton
                           productId={product.id}
                           productTitle={product.title}
@@ -220,7 +227,6 @@ export default async function Home() {
           )}
         </section>
       )}
-
 
       <section
         id="features"
@@ -271,14 +277,13 @@ export default async function Home() {
         </div>
       </section>
 
-
-
       <footer className="bg-[#1B2632] px-6 py-10 text-[#EEE9DF]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 sm:flex-row">
           <div className="text-center sm:text-left">
             <p className="text-2xl font-bold tracking-tight">
               Pricely<span className="text-[#FFB162]">.</span>
             </p>
+
             <p className="mt-2 text-sm text-[#EEE9DF]/65">
               Track smarter. Save better.
             </p>
@@ -288,13 +293,13 @@ export default async function Home() {
             <p className="text-sm text-[#EEE9DF]/75">
               Made to make shopping smarter.
             </p>
+
             <p className="mt-2 text-xs text-[#EEE9DF]/50">
               © {new Date().getFullYear()} Pricely. All rights reserved.
             </p>
           </div>
         </div>
       </footer>
-
     </main>
   );
 }

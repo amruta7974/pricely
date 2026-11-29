@@ -10,6 +10,22 @@ Pricely is a full-stack web application that allows users to track products from
 
 Built with Next.js, TypeScript, MongoDB, Firecrawl, and Resend, Pricely combines automated price monitoring with secure product management and scheduled background processing.
 
+
+## Screenshots
+
+### Homepage
+![Pricely Homepage](public/screenshots/homepage.png)
+
+### Product Dashboard
+![Product Dashboard](public/screenshots/dashboard.png)
+
+### Price History
+![Price History](public/screenshots/price-history.png)
+
+### Price Drop Email
+![Price Drop Email](public/screenshots/price-drop-email.png)
+
+
 ## Features
 
 - **Google Authentication:** Sign in and sign out using Google OAuth through Auth.js.
