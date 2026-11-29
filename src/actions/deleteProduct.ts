@@ -1,12 +1,13 @@
 
 "use server";
 
-import { isValidObjectId } from "mongoose";
+import mongoose, { isValidObjectId } from "mongoose";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import Product from "@/models/Product";
 import PriceHistory from "@/models/PriceHistory";
+import PriceDropNotification from "@/models/PriceDropNotification";
 
 export async function deleteProduct(productId: string) {
   try {
@@ -16,29 +17,62 @@ export async function deleteProduct(productId: string) {
       return { success: false, error: "Unauthorized." };
     }
 
-    if (!isValidObjectId(productId)) {
+    const userEmail = session.user.email;
+
+    if (
+      typeof productId !== "string" ||
+      !isValidObjectId(productId)
+    ) {
       return { success: false, error: "Invalid product ID." };
     }
 
     await connectDB();
 
-    const product = await Product.findOne({
-      _id: productId,
-      userId: session.user.email,
-    });
+    const dbSession = await mongoose.startSession();
+    let deleted = false;
 
-    if (!product) {
-      return { success: false, error: "Product not found." };
+    try {
+      await dbSession.withTransaction(async () => {
+        const product = await Product.findOneAndDelete(
+          {
+            _id: productId,
+            userId: userEmail,
+          },
+          { session: dbSession }
+        );
+
+        if (!product) {
+          return;
+        }
+
+        await PriceHistory.deleteMany(
+          { productId: product._id },
+          { session: dbSession }
+        );
+
+        await PriceDropNotification.deleteMany(
+          { productId: product._id },
+          { session: dbSession }
+        );
+
+        deleted = true;
+      });
+    } finally {
+      await dbSession.endSession();
     }
 
-    await PriceHistory.deleteMany({ productId: product._id });
-    await Product.deleteOne({ _id: product._id });
+    if (!deleted) {
+      return { success: false, error: "Product not found." };
+    }
 
     revalidatePath("/");
 
     return { success: true };
   } catch (error) {
-    console.error("Delete product error:", error);
+    console.error("Delete product failed:", {
+      errorType:
+        error instanceof Error ? error.name : "UnknownError",
+    });
 
     return {
       success: false,

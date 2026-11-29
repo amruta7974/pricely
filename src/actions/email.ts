@@ -10,6 +10,30 @@ interface PriceDropEmailProps {
   currency: string;
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+
+    return entities[character];
+  });
+}
+
+function validateProductUrl(value: string): string {
+  const url = new URL(value);
+
+  if (!["http:", "https:"].includes(url.protocol)) {
+    throw new Error("Invalid product URL.");
+  }
+
+  return escapeHtml(url.toString());
+}
+
 export async function sendPriceDropAlert({
   email,
   productTitle,
@@ -20,43 +44,54 @@ export async function sendPriceDropAlert({
 }: PriceDropEmailProps) {
   try {
     if (!resend) {
-      throw new Error("RESEND_API_KEY is not configured.");
+      throw new Error("Email service is unavailable.");
     }
 
-    if (newPrice >= oldPrice) {
+    if (
+      !Number.isFinite(oldPrice) ||
+      !Number.isFinite(newPrice) ||
+      oldPrice <= 0 ||
+      newPrice <= 0 ||
+      newPrice >= oldPrice
+    ) {
       return {
         success: false,
-        error: "No price drop detected.",
+        error: "Invalid price information.",
       };
     }
+
+    const safeTitle = escapeHtml(productTitle);
+    const safeCurrency = escapeHtml(currency);
+    const safeProductUrl = validateProductUrl(productUrl);
+    const safeSubject = productTitle.replace(/[\r\n]+/g, " ").slice(0, 200);
 
     const savings = (oldPrice - newPrice).toFixed(2);
 
     const { data, error } = await resend.emails.send({
       from: "Pricely <onboarding@resend.dev>",
       to: [email],
-      subject: `Price Drop Alert: ${productTitle}`,
+      subject: `Price Drop Alert: ${safeSubject}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px;">
           <h1 style="color: #16a34a;">Good news! Price dropped!</h1>
           <p>The price of your tracked product has decreased.</p>
-          <h2>${productTitle}</h2>
+          <h2>${safeTitle}</h2>
           <p>
             Previous price:
-            <strong>${currency} ${oldPrice.toLocaleString("en-IN")}</strong>
+            <strong>${safeCurrency} ${oldPrice.toLocaleString("en-IN")}</strong>
           </p>
           <p>
             New price:
             <strong style="color: #16a34a;">
-              ${currency} ${newPrice.toLocaleString("en-IN")}
+              ${safeCurrency} ${newPrice.toLocaleString("en-IN")}
             </strong>
           </p>
           <p>
             You save:
-            <strong>${currency} ${Number(savings).toLocaleString("en-IN")}</strong>
+            <strong>${safeCurrency} ${Number(savings).toLocaleString("en-IN")}</strong>
           </p>
           <a
-            href="${productUrl}"
+            href="${safeProductUrl}"
             style="display: inline-block; padding: 12px 20px; background: #16a34a; color: white; text-decoration: none; border-radius: 6px;"
           >
             View Product
@@ -69,7 +104,7 @@ export async function sendPriceDropAlert({
     });
 
     if (error) {
-      throw new Error(error.message);
+      throw new Error("Email provider rejected the request.");
     }
 
     return {
@@ -78,14 +113,13 @@ export async function sendPriceDropAlert({
       emailId: data?.id,
     };
   } catch (error: unknown) {
-    console.error("Price drop email error:", error);
+    console.error("Price drop email failed:", {
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return {
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Failed to send price drop email.",
+      error: "Unable to send price drop notification.",
     };
   }
 }

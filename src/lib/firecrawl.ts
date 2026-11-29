@@ -1,3 +1,4 @@
+
 import Firecrawl from "@mendable/firecrawl-js";
 
 export interface ScrapedProduct {
@@ -10,8 +11,9 @@ export interface ScrapedProduct {
 const apiKey = process.env.FIRECRAWL_API_KEY;
 
 if (!apiKey) {
-  throw new Error("Please define FIRECRAWL_API_KEY in .env.local");
+  throw new Error("FIRECRAWL_API_KEY is not configured.");
 }
+
 const firecrawl = new Firecrawl({ apiKey });
 
 export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
@@ -35,25 +37,55 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
     });
 
     if (!result.success) {
-      throw new Error(result.error || "Firecrawl scraping failed");
+      throw new Error("Product extraction failed.");
     }
 
-    const extractedData = result.extract as ScrapedProduct | undefined;
+    const extractedData = result.extract as
+      | ScrapedProduct
+      | undefined;
 
     if (
       !extractedData ||
       typeof extractedData.title !== "string" ||
-      typeof extractedData.currentPrice !== "number"
+      extractedData.title.trim().length === 0 ||
+      typeof extractedData.currentPrice !== "number" ||
+      !Number.isFinite(extractedData.currentPrice) ||
+      extractedData.currentPrice <= 0
     ) {
-      throw new Error("No valid product data extracted from URL");
+      throw new Error("Invalid product information extracted.");
     }
 
-    return extractedData;
+    const currency =
+      typeof extractedData.currency === "string" &&
+      /^[A-Z]{3}$/.test(extractedData.currency)
+        ? extractedData.currency
+        : "INR";
+
+    let image = "";
+
+    if (typeof extractedData.image === "string") {
+      try {
+        const imageUrl = new URL(extractedData.image);
+
+        if (["http:", "https:"].includes(imageUrl.protocol)) {
+          image = imageUrl.toString();
+        }
+      } catch {
+        image = "";
+      }
+    }
+
+    return {
+      title: extractedData.title.trim(),
+      currentPrice: extractedData.currentPrice,
+      currency,
+      image,
+    };
   } catch (error: unknown) {
-    console.error("Firecrawl scrape error:", error);
+    console.error("Firecrawl scrape failed:", {
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
 
-    const message = error instanceof Error ? error.message : "Unknown error";
-
-    throw new Error(`Failed to scrape product: ${message}`);
+    throw new Error("Unable to extract valid product information.");
   }
 }

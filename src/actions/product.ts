@@ -1,9 +1,12 @@
 
 "use server";
 
+import mongoose from "mongoose";
 import { auth } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { scrapeProduct } from "@/lib/firecrawl";
+import { validateProductUrl } from "@/lib/validate-product-url";
+import { productAddRatelimit } from "@/lib/ratelimit";
 import Product from "@/models/Product";
 import PriceHistory from "@/models/PriceHistory";
 import { revalidatePath } from "next/cache";
@@ -19,39 +22,41 @@ export async function addProduct(url: string) {
       };
     }
 
-    if (!url || typeof url !== "string") {
+    const userEmail = session.user.email;
+
+    const { success: allowed } = await productAddRatelimit.limit(
+      userEmail
+    );
+
+    if (!allowed) {
+      return {
+        success: false,
+        error: "Too many requests. Please try again in 10 minutes.",
+      };
+    }
+
+    if (typeof url !== "string" || !url.trim()) {
       return {
         success: false,
         error: "Please provide a product URL.",
       };
     }
 
-    let parsedUrl: URL;
+    const productUrl = url.trim();
+    const isValidUrl = await validateProductUrl(productUrl);
 
-    try {
-      parsedUrl = new URL(url);
-    } catch {
+    if (!isValidUrl) {
       return {
         success: false,
-        error: "Please enter a valid URL.",
-      };
-    }
-
-    if (
-      !["http:", "https:"].includes(parsedUrl.protocol) ||
-      !parsedUrl.hostname.includes(".")
-    ) {
-      return {
-        success: false,
-        error: "Please enter a valid product website URL.",
+        error: "Please enter a valid public product website URL.",
       };
     }
 
     await connectDB();
 
     const existingProduct = await Product.findOne({
-      userId: session.user.email,
-      url,
+      userId: userEmail,
+      url: productUrl,
     });
 
     if (existingProduct) {
@@ -61,39 +66,77 @@ export async function addProduct(url: string) {
       };
     }
 
-    const scrapedProduct = await scrapeProduct(url);
+    const scrapedProduct = await scrapeProduct(productUrl);
+    const currency = scrapedProduct.currency || "INR";
 
-    const newProduct = await Product.create({
-      userId: session.user.email,
-      url,
-      title: scrapedProduct.title,
-      currentPrice: scrapedProduct.currentPrice,
-      currency: scrapedProduct.currency || "INR",
-      image: scrapedProduct.image || "",
-    });
+    let productId = "";
 
-    await PriceHistory.create({
-      productId: newProduct._id,
-      price: scrapedProduct.currentPrice,
-      currency: scrapedProduct.currency || "INR",
-    });
+    const dbSession = await mongoose.startSession();
+
+    try {
+      await dbSession.withTransaction(async () => {
+        const [newProduct] = await Product.create(
+          [
+            {
+              userId: userEmail,
+              url: productUrl,
+              title: scrapedProduct.title,
+              currentPrice: scrapedProduct.currentPrice,
+              currency,
+              image: scrapedProduct.image || "",
+            },
+          ],
+          { session: dbSession }
+        );
+
+        await PriceHistory.create(
+          [
+            {
+              productId: newProduct._id,
+              price: scrapedProduct.currentPrice,
+              currency,
+            },
+          ],
+          { session: dbSession }
+        );
+
+        productId = newProduct._id.toString();
+      });
+    } finally {
+      await dbSession.endSession();
+    }
+
+    if (!productId) {
+      throw new Error("Product creation transaction did not complete.");
+    }
 
     revalidatePath("/");
 
     return {
       success: true,
       message: "Product added successfully!",
-      productId: newProduct._id.toString(),
+      productId,
     };
   } catch (error: unknown) {
-    console.error("Add product error:", error);
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      return {
+        success: false,
+        error: "You are already tracking this product.",
+      };
+    }
+
+    console.error("Add product failed:", {
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return {
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Failed to add product.",
+      error: "Unable to add this product. Please check the URL and try again.",
     };
   }
 }
