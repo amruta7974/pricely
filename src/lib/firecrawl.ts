@@ -18,29 +18,27 @@ const firecrawl = new Firecrawl({ apiKey });
 
 export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
   try {
-    const result = await firecrawl.v1.scrapeUrl(url, {
-      formats: ["extract"],
-      extract: {
-        prompt:
-          "Extract the product name as 'title', current price as a number as 'currentPrice', currency code as 'currency', and product image URL as 'image' if available.",
-        schema: {
-          type: "object",
-          properties: {
-            title: { type: "string" },
-            currentPrice: { type: "number" },
-            currency: { type: "string" },
-            image: { type: "string" },
+    const result = await firecrawl.scrape(url, {
+      formats: [
+        {
+          type: "json",
+          prompt:
+            "Extract the product name as 'title', current price as a number as 'currentPrice', currency code as 'currency', and product image URL as 'image' if available.",
+          schema: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              currentPrice: { type: "number" },
+              currency: { type: "string" },
+              image: { type: "string" },
+            },
+            required: ["title", "currentPrice"],
           },
-          required: ["title", "currentPrice"],
-        } as never,
-      },
+        },
+      ],
     });
 
-    if (!result.success) {
-      throw new Error("Product extraction failed.");
-    }
-
-    const extractedData = result.extract as
+    const extractedData = result.json as
       | ScrapedProduct
       | undefined;
 
